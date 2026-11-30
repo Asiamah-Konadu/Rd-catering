@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Megaphone,
@@ -32,24 +32,19 @@ export function AdsAdminClient({ initialConfig }: Props) {
     text: string;
   } | null>(null);
 
+  useEffect(() => {
+    setConfig(initialConfig);
+  }, [initialConfig]);
+
   const activeSlotsCount = config.slots.filter(
     (s) => s.enabled && s.slotId.trim().length > 0
   ).length;
 
-  const updateSlot = (
-    key: AdSlotKey,
-    patch: Partial<AdSenseConfigData["slots"][number]>
+  const persistConfig = async (
+    nextConfig: AdSenseConfigData,
+    previousConfig: AdSenseConfigData,
+    successText: string
   ) => {
-    setConfig((prev) => ({
-      ...prev,
-      slots: prev.slots.map((slot) =>
-        slot.key === key ? { ...slot, ...patch } : slot
-      ),
-    }));
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
     setIsSaving(true);
     setStatusMessage(null);
 
@@ -57,7 +52,7 @@ export function AdsAdminClient({ initialConfig }: Props) {
       const res = await fetch("/api/admin/ads", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(config),
+        body: JSON.stringify(nextConfig),
       });
 
       const data = await res.json();
@@ -71,16 +66,55 @@ export function AdsAdminClient({ initialConfig }: Props) {
 
       setStatusMessage({
         type: "success",
-        text: "AdSense configuration and container toggles saved!",
+        text: successText,
       });
       router.refresh();
     } catch (err: unknown) {
+      setConfig(previousConfig);
       const msg =
         err instanceof Error ? err.message : "An unexpected error occurred";
       setStatusMessage({ type: "error", text: msg });
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const updateSlot = (
+    key: AdSlotKey,
+    patch: Partial<AdSenseConfigData["slots"][number]>,
+    autoSave = false
+  ) => {
+    const previousConfig = config;
+    const nextConfig: AdSenseConfigData = {
+      ...config,
+      slots: config.slots.map((slot) =>
+        slot.key === key ? { ...slot, ...patch } : slot
+      ),
+    };
+    setConfig(nextConfig);
+    if (autoSave) {
+      void persistConfig(nextConfig, previousConfig, "Ad container toggle saved!");
+    }
+  };
+
+  const handleMasterToggle = (enabled: boolean) => {
+    const previousConfig = config;
+    const nextConfig: AdSenseConfigData = { ...config, enabled };
+    setConfig(nextConfig);
+    void persistConfig(
+      nextConfig,
+      previousConfig,
+      enabled ? "AdSense Master Switch turned ON and saved!" : "AdSense Master Switch turned OFF and saved!"
+    );
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await persistConfig(
+      config,
+      config,
+      "AdSense configuration and container toggles saved!"
+    );
   };
 
   return (
@@ -156,9 +190,8 @@ export function AdsAdminClient({ initialConfig }: Props) {
               <input
                 type="checkbox"
                 checked={config.enabled}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, enabled: e.target.checked }))
-                }
+                disabled={isSaving}
+                onChange={(e) => handleMasterToggle(e.target.checked)}
                 className="sr-only peer"
               />
               <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:bg-emerald-600 relative transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5" />
@@ -261,8 +294,9 @@ export function AdsAdminClient({ initialConfig }: Props) {
                       <input
                         type="checkbox"
                         checked={slot.enabled}
+                        disabled={isSaving}
                         onChange={(e) =>
-                          updateSlot(def.key, { enabled: e.target.checked })
+                          updateSlot(def.key, { enabled: e.target.checked }, true)
                         }
                         className="sr-only peer"
                       />
@@ -327,11 +361,15 @@ export function AdsAdminClient({ initialConfig }: Props) {
 
                     <button
                       type="button"
-                      disabled={!def.supportsDesktop}
+                      disabled={!def.supportsDesktop || isSaving}
                       onClick={() =>
-                        updateSlot(def.key, {
-                          showOnDesktop: !slot.showOnDesktop,
-                        })
+                        updateSlot(
+                          def.key,
+                          {
+                            showOnDesktop: !slot.showOnDesktop,
+                          },
+                          true
+                        )
                       }
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
                         !def.supportsDesktop
@@ -347,11 +385,15 @@ export function AdsAdminClient({ initialConfig }: Props) {
 
                     <button
                       type="button"
-                      disabled={!def.supportsMobile}
+                      disabled={!def.supportsMobile || isSaving}
                       onClick={() =>
-                        updateSlot(def.key, {
-                          showOnMobile: !slot.showOnMobile,
-                        })
+                        updateSlot(
+                          def.key,
+                          {
+                            showOnMobile: !slot.showOnMobile,
+                          },
+                          true
+                        )
                       }
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
                         !def.supportsMobile

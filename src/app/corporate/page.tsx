@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getPublicMenu } from "@/lib/menu";
 import { getWhatsAppOrderUrl } from "@/lib/whatsapp";
 import { SITE_URL } from "@/lib/site-url";
 import type { Metadata } from "next";
@@ -6,6 +7,7 @@ import {
   CorporateDirectoryClient,
   type CorporateFaq,
   type PublicCompanyInfo,
+  type SamplePortalDish,
 } from "./CorporateDirectoryClient";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +50,7 @@ const corporateFaqs: CorporateFaq[] = [
   {
     question: "How do employees order and pay?",
     answer:
-      "Employees choose meals through their company portal and submit orders individually. Rich-Dons sends the order details to WhatsApp and confirms availability and payment in chat.",
+      "Employees pick their meals in their company portal and submit individually. Unlike standard solo orders (which pay directly online), corporate batch orders confirm availability and Mobile Money / Hubtel payment in WhatsApp so all office meals are coordinated into one on-time dropoff.",
   },
   {
     question: "How are office lunches delivered?",
@@ -63,10 +65,24 @@ const corporateFaqs: CorporateFaq[] = [
 ];
 
 export default async function CorporateDirectoryPage() {
-  const rawCompanies = await prisma.company.findMany({
-    where: { isActive: true },
-    orderBy: { name: "asc" },
-  });
+  const [rawCompanies, menuCategories] = await Promise.all([
+    prisma.company.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+    }),
+    getPublicMenu(),
+  ]);
+
+  const sampleDishes: SamplePortalDish[] = menuCategories
+    .flatMap((cat) =>
+      cat.items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        categoryName: cat.name,
+      }))
+    )
+    .slice(0, 4);
 
   const companies: PublicCompanyInfo[] = rawCompanies.map((c) => ({
     id: c.id,
@@ -84,7 +100,13 @@ export default async function CorporateDirectoryPage() {
   }));
 
   const corporateSignupWhatsAppUrl = getWhatsAppOrderUrl(
-    "Hello Rich-Dons Catering! I'd like to register my company for the Corporate Lunch Portal."
+    [
+      "Hello Rich-Dons Catering! I'd like to register our office for a Corporate Lunch Portal:",
+      "- Company Name: ",
+      "- Approx. Staff Count: ",
+      "- Delivery Address (Accra): ",
+      "- Preferred Dropoff Time: ",
+    ].join("\n")
   );
 
   const corporateSchema = {
@@ -144,6 +166,7 @@ export default async function CorporateDirectoryPage() {
       />
       <CorporateDirectoryClient
         companies={companies}
+        sampleDishes={sampleDishes}
         corporateSignupWhatsAppUrl={corporateSignupWhatsAppUrl}
         faqs={corporateFaqs}
       />

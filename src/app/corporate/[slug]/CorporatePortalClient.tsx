@@ -47,7 +47,38 @@ type Category = {
 
 type CartItem = { id: string; name: string; price: number; quantity: number };
 
+function getCutoffCountdownText(cutoffTime: string): string | null {
+  const match = cutoffTime.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+  if (!match) return null;
+
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const meridiem = match[3]?.toUpperCase();
+
+  if (meridiem === "PM" && hours < 12) hours += 12;
+  if (meridiem === "AM" && hours === 12) hours = 0;
+
+  const now = new Date();
+  const target = new Date(now);
+  target.setHours(hours, minutes, 0, 0);
+
+  const diffMins = Math.floor((target.getTime() - now.getTime()) / 60000);
+  if (diffMins <= 0) return "Cutoff passed for today";
+  const h = Math.floor(diffMins / 60);
+  const m = diffMins % 60;
+  return h > 0 ? `${h}h ${m}m left` : `${m}m left`;
+}
+
 function PortalBanner({ company }: { company: Company }) {
+  const [countdown, setCountdown] = useState<string | null>(null);
+
+  useEffect(() => {
+    const update = () => setCountdown(getCutoffCountdownText(company.cutoffTime));
+    update();
+    const timer = setInterval(update, 60000);
+    return () => clearInterval(timer);
+  }, [company.cutoffTime]);
+
   return (
     <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white">
       <div className="corporate-order-portal max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
@@ -82,7 +113,14 @@ function PortalBanner({ company }: { company: Company }) {
               <Clock className="w-4 h-4 text-rose-300 shrink-0" />
               <div>
                 <p className="text-[10px] text-rose-300 font-bold uppercase tracking-wide">Order Cut-off</p>
-                <p className="text-sm font-extrabold text-white">{company.cutoffTime}</p>
+                <p className="text-sm font-extrabold text-white">
+                  {company.cutoffTime}
+                  {countdown ? (
+                    <span className="ml-1.5 text-[11px] font-semibold text-rose-200">
+                      · {countdown}
+                    </span>
+                  ) : null}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2 bg-emerald-900/40 border border-emerald-600/40 rounded-xl px-3 py-2">
@@ -99,7 +137,7 @@ function PortalBanner({ company }: { company: Company }) {
         <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-700/50">
           {company.freeDelivery && (
             <span className="inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full text-xs font-bold">
-              <CheckCircle2 className="w-3 h-3" /> Free Delivery for Staff
+              <CheckCircle2 className="w-3 h-3" /> Free Delivery for Staff (normally GH₵ 20)
             </span>
           )}
           {company.discountPercent > 0 && (
@@ -123,9 +161,9 @@ function PortalBanner({ company }: { company: Company }) {
 
 function HowItWorksStrip() {
   const steps = [
-    { icon: "🍽️", title: "Pick your meal", desc: "Choose from the menu below" },
-    { icon: "💬", title: "Confirm on WhatsApp", desc: "We confirm your order in chat" },
-    { icon: "🚀", title: "One delivery", desc: "All orders arrive together" },
+    { icon: "🍽️", title: "Step 1 of 3 · Pick your meal", desc: "Choose from the menu below" },
+    { icon: "💬", title: "Step 2 of 3 · Confirm on WhatsApp", desc: "Availability & payment confirmed in chat" },
+    { icon: "🚀", title: "Step 3 of 3 · One batch delivery", desc: "All office orders arrive together" },
   ];
   return (
     <div className="bg-amber-50 border-b border-amber-200">
@@ -649,7 +687,10 @@ function CheckoutModal({
             {deliveryFee === 0 ? (
               <div className="flex justify-between text-xs text-emerald-600 font-bold">
                 <span>Delivery</span>
-                <span>Free ✓</span>
+                <span>
+                  <span className="line-through text-slate-400 font-normal mr-1.5">GH₵ 20.00</span>
+                  Free ✓
+                </span>
               </div>
             ) : (
               <div className="flex justify-between text-xs text-slate-600">
@@ -764,6 +805,14 @@ export function CorporatePortalClient({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showCheckout, setShowCheckout] = useState(false);
   const [successOrderNumber, setSuccessOrderNumber] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("rd-catering-last-company-slug", company.slug);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [company.slug]);
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
 

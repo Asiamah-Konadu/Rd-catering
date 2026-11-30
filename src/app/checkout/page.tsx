@@ -109,6 +109,8 @@ export default function CheckoutPage() {
   }, []);
 
   const [promoCodeInput, setPromoCodeInput] = useState("");
+  const [showPromoBox, setShowPromoBox] = useState(false);
+  const [hasSavedProfile, setHasSavedProfile] = useState(false);
   const [appliedPromo, setAppliedPromo] = useState<{
     code: string;
     discount: number;
@@ -169,6 +171,29 @@ export default function CheckoutPage() {
   const [staffDepartment, setStaffDepartment] = useState("");
 
   useEffect(() => {
+    try {
+      const savedRaw = localStorage.getItem("rd-catering-checkout-profile");
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw) as Partial<typeof form>;
+        if (saved && (saved.name || saved.phone || saved.address)) {
+          setForm((prev) => ({
+            ...prev,
+            name: prev.name || saved.name || "",
+            phone: prev.phone || saved.phone || "",
+            email: prev.email || saved.email || "",
+            address: prev.address || saved.address || "",
+            city: saved.city || prev.city,
+            region: saved.region || prev.region,
+            latitude: prev.latitude ?? (typeof saved.latitude === "number" ? saved.latitude : null),
+            longitude: prev.longitude ?? (typeof saved.longitude === "number" ? saved.longitude : null),
+          }));
+          setHasSavedProfile(true);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
     fetch("/api/settings")
       .then((res) => res.json())
       .then((data) => {
@@ -340,6 +365,23 @@ export default function CheckoutPage() {
       ) {
         throw new Error("The order was created, but payment checkout could not be opened.");
       }
+      try {
+        localStorage.setItem(
+          "rd-catering-checkout-profile",
+          JSON.stringify({
+            name: form.name,
+            phone: form.phone,
+            email: form.email,
+            address: form.address,
+            city: form.city,
+            region: form.region,
+            latitude: form.latitude,
+            longitude: form.longitude,
+          })
+        );
+      } catch {
+        // Ignore storage errors
+      }
       clear();
       window.location.assign(`/pay/${encodeURIComponent(data.orderNumber)}`);
     } catch (submissionError) {
@@ -363,6 +405,26 @@ export default function CheckoutPage() {
     );
   }
 
+  const isAddressComplete = Boolean(
+    form.name.trim() &&
+      form.phone.trim() &&
+      form.address.trim() &&
+      form.latitude !== null &&
+      form.longitude !== null
+  );
+  const completedCheckoutSteps = 2 + (isAddressComplete ? 1 : 0); // 1: Meal chosen + 2: Schedule selected
+  const progressPercent = Math.round((completedCheckoutSteps / 4) * 100);
+  const totalDishCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const dishPreviewLabel =
+    items
+      .slice(0, 2)
+      .map((item) => item.name)
+      .join(", ") + (items.length > 2 ? ` +${items.length - 2} more` : "");
+  const isScheduledCheckout = timing === "SCHEDULED" || isCorporateOrder;
+  const ctaPayoffText = `Pay GH₵ ${total.toFixed(2)} · ${
+    isScheduledCheckout ? "Schedule for Tomorrow" : "Deliver in ~30–45 mins"
+  }`;
+
   return (
     <main className="page narrow menu-theme-dark">
       <div className="page-heading">
@@ -373,6 +435,30 @@ export default function CheckoutPage() {
 
       <div className="checkout-layout">
         <form id="checkout-form" className="checkout space-y-6" onSubmit={submit} aria-busy={loading}>
+          {/* Goal Gradient Progress Bar (starts with credit for chosen meal) */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-2.5">
+            <div className="flex items-center justify-between text-xs font-bold">
+              <span className="text-slate-900">
+                Meal chosen ✓ · {4 - completedCheckoutSteps === 1 ? "1 step left" : `${4 - completedCheckoutSteps} quick steps left`}
+              </span>
+              <span className="text-amber-700">{progressPercent}% complete</span>
+            </div>
+            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-amber-600 rounded-full transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+            <div className="grid grid-cols-4 gap-1 text-[10px] font-semibold text-slate-500 pt-0.5">
+              <span className="text-emerald-700">1. Meal ✓</span>
+              <span className="text-amber-700">2. Schedule ✓</span>
+              <span className={isAddressComplete ? "text-emerald-700" : "text-slate-700"}>
+                3. Address {isAddressComplete ? "✓" : ""}
+              </span>
+              <span>4. Pay</span>
+            </div>
+          </div>
+
           {/* ─── 1. ORDER TIMING SECTION ───────────────────────────────── */}
           <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
@@ -381,7 +467,7 @@ export default function CheckoutPage() {
                 <h3 className="font-bold text-slate-900 text-base">Delivery Schedule</h3>
               </div>
               <span className="text-[11px] font-semibold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">
-                Step 1 of 3
+                Step 2 of 4
               </span>
             </div>
 
@@ -401,7 +487,7 @@ export default function CheckoutPage() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    &quot;Deliver Today (ASAP)&quot; is unavailable while the kitchen is closed. Pre-order for tomorrow below.
+                    &quot;Deliver Today (ASAP)&quot; is unavailable while the kitchen is closed. Reserve tomorrow&apos;s Lunch slot now so your meal is in the first kitchen batch.
                   </p>
                 </div>
               </div>
@@ -526,13 +612,18 @@ export default function CheckoutPage() {
 
           {/* ─── 2. CONTACT & DELIVERY LOCATION ───────────────────────── */}
           <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <MapPin className="w-5 h-5 text-amber-600" />
                 <h3 className="font-bold text-slate-900 text-base">Recipient & Address</h3>
+                {hasSavedProfile && (
+                  <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
+                    Pre-filled from last order
+                  </span>
+                )}
               </div>
               <span className="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
-                Step 2 of 3
+                Step 3 of 4
               </span>
             </div>
 
@@ -764,7 +855,7 @@ export default function CheckoutPage() {
                 <h3 className="font-bold text-slate-900 text-base">Pay securely online</h3>
               </div>
               <span className="text-[11px] font-semibold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">
-                Step 3 of 3
+                Step 4 of 4
               </span>
             </div>
 
@@ -783,13 +874,18 @@ export default function CheckoutPage() {
             </p>
           )}
 
-          <button
-            type="submit"
-            className="w-full py-4 bg-amber-600 hover:bg-amber-700 text-white font-extrabold rounded-2xl text-base shadow-lg hover:shadow-xl transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            disabled={loading}
-          >
-            {loading ? "Preparing secure checkout..." : "Place order and pay"}
-          </button>
+          <div className="space-y-2">
+            <p className="text-xs text-slate-600 text-center">
+              Your <strong>{totalDishCount} {totalDishCount === 1 ? "dish" : "dishes"}</strong> ({dishPreviewLabel}) — freshly made to order.
+            </p>
+            <button
+              type="submit"
+              className="w-full py-4 bg-amber-600 hover:bg-amber-700 text-white font-extrabold rounded-2xl text-base shadow-lg hover:shadow-xl transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              disabled={loading}
+            >
+              {loading ? "Preparing secure checkout..." : ctaPayoffText}
+            </button>
+          </div>
         </form>
 
         {/* ─── ORDER SUMMARY SIDEBAR ─────────────────────────────────── */}
@@ -838,60 +934,82 @@ export default function CheckoutPage() {
           </div>
 
           {/* ─── PROMO CODE VOUCHER SECTION ──────────────────────── */}
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-              <Tag className="w-3.5 h-3.5 text-amber-600" />
-              <span>Have a Launch Promo Code?</span>
-            </div>
-
-            {appliedPromo ? (
-              <div className="flex items-center justify-between p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg">
-                <div className="flex items-center gap-2">
-                  <Gift className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <div>
-                    <div className="text-xs font-bold text-emerald-900">{appliedPromo.code}</div>
-                    <div className="text-[10px] text-emerald-700">Free delivery applied (-GH₵ 20.00)</div>
-                  </div>
+          {!showPromoBox && !appliedPromo && !promoError ? (
+            <button
+              type="button"
+              onClick={() => setShowPromoBox(true)}
+              className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-800 transition"
+            >
+              <Tag className="w-3.5 h-3.5" />
+              <span>Have a promo code?</span>
+            </button>
+          ) : (
+            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <Tag className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Promo Code</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleRemovePromo}
-                  className="p-1 hover:bg-emerald-100 rounded text-emerald-800 transition"
-                  title="Remove promo code"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                {!appliedPromo && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPromoBox(false)}
+                    className="text-[11px] text-slate-500 hover:text-slate-700"
+                  >
+                    Hide
+                  </button>
+                )}
               </div>
-            ) : (
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="e.g. RDFREE-ABC123"
-                  value={promoCodeInput}
-                  onChange={(e) => {
-                    setPromoCodeInput(e.target.value.toUpperCase());
-                    setPromoError("");
-                  }}
-                  className="flex-1 px-3 py-1.5 text-xs uppercase font-mono tracking-wider border border-slate-300 rounded-lg bg-white focus:outline-hidden focus:ring-1 focus:ring-amber-500"
-                />
-                <button
-                  type="button"
-                  onClick={handleApplyPromo}
-                  disabled={promoLoading || !promoCodeInput.trim()}
-                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition shrink-0"
-                >
-                  {promoLoading ? "..." : "Apply"}
-                </button>
-              </div>
-            )}
 
-            {promoError && (
-              <p className="text-[11px] text-rose-600 font-medium">{promoError}</p>
-            )}
-            {promoSuccess && !promoError && (
-              <p className="text-[11px] text-emerald-700 font-medium">{promoSuccess}</p>
-            )}
-          </div>
+              {appliedPromo ? (
+                <div className="flex items-center justify-between p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div>
+                      <div className="text-xs font-bold text-emerald-900">{appliedPromo.code}</div>
+                      <div className="text-[10px] text-emerald-700">Free delivery applied (-GH₵ 20.00)</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemovePromo}
+                    className="p-1 hover:bg-emerald-100 rounded text-emerald-800 transition"
+                    title="Remove promo code"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="e.g. RDFREE-ABC123"
+                    value={promoCodeInput}
+                    onChange={(e) => {
+                      setPromoCodeInput(e.target.value.toUpperCase());
+                      setPromoError("");
+                    }}
+                    className="flex-1 px-3 py-1.5 text-xs uppercase font-mono tracking-wider border border-slate-300 rounded-lg bg-white focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyPromo}
+                    disabled={promoLoading || !promoCodeInput.trim()}
+                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition shrink-0"
+                  >
+                    {promoLoading ? "..." : "Apply"}
+                  </button>
+                </div>
+              )}
+
+              {promoError && (
+                <p className="text-[11px] text-rose-600 font-medium">{promoError}</p>
+              )}
+              {promoSuccess && !promoError && (
+                <p className="text-[11px] text-emerald-700 font-medium">{promoSuccess}</p>
+              )}
+            </div>
+          )}
 
           <div className="border-t border-slate-100 pt-3 space-y-2 text-sm">
             <p className="flex justify-between text-slate-600">
@@ -902,7 +1020,15 @@ export default function CheckoutPage() {
               <span>Delivery Fee</span>
               <b>
                 {isCorporateOrder && selectedCompany?.freeDelivery ? (
-                  <span className="text-emerald-700 font-bold">FREE (Corporate)</span>
+                  <>
+                    <span className="line-through text-slate-400 font-normal mr-1.5">GH₵ 20.00</span>
+                    <span className="text-emerald-700 font-bold">FREE (Corporate)</span>
+                  </>
+                ) : promoDiscount > 0 ? (
+                  <>
+                    <span className="line-through text-slate-400 font-normal mr-1.5">GH₵ {delivery.toFixed(2)}</span>
+                    <span className="text-emerald-700 font-bold">FREE</span>
+                  </>
                 ) : (
                   `GH₵ ${delivery.toFixed(2)}`
                 )}
@@ -956,7 +1082,7 @@ export default function CheckoutPage() {
           itemCount={items.length}
           loading={loading}
           formId="checkout-form"
-          actionText="Place order and pay"
+          actionText={ctaPayoffText}
         />
       )}
     </main>
