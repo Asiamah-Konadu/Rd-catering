@@ -1,10 +1,12 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/authz";
 import {
   AD_SLOT_DEFINITIONS,
+  ADSENSE_CONFIG_CACHE_TAG,
   DEFAULT_ADSENSE_CONFIG,
-  getAdSenseConfig,
+  fetchAdSenseConfig,
   mergeAdSlots,
   type AdSlotConfig,
 } from "@/lib/ads";
@@ -14,7 +16,7 @@ export async function GET() {
   if (response || !user) return response;
 
   try {
-    const config = await getAdSenseConfig();
+    const config = await fetchAdSenseConfig();
     return NextResponse.json({ config });
   } catch (error) {
     console.error("Failed to fetch AdSense config:", error);
@@ -72,6 +74,8 @@ export async function PATCH(req: Request) {
         slotsJson,
       },
     });
+
+    revalidateTag(ADSENSE_CONFIG_CACHE_TAG);
 
     return NextResponse.json({
       success: true,

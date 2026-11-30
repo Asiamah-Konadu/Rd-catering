@@ -185,30 +185,34 @@ export function mergeAdSlots(rawJson: string | null | undefined): AdSlotConfig[]
   });
 }
 
-export const getAdSenseConfig = unstable_cache(
-  async (): Promise<AdSenseConfigData> => {
-    try {
-      const row = await prisma.adSenseConfig.findUnique({
-        where: { id: "singleton" },
-      });
+export const ADSENSE_CONFIG_CACHE_TAG = "adsense-config";
 
-      if (!row) {
-        return DEFAULT_ADSENSE_CONFIG;
-      }
+export async function fetchAdSenseConfig(): Promise<AdSenseConfigData> {
+  try {
+    const row = await prisma.adSenseConfig.findUnique({
+      where: { id: "singleton" },
+    });
 
-      return {
-        enabled: Boolean(row.enabled),
-        publisherId:
-          row.publisherId?.trim() ||
-          DEFAULT_PUBLISHER_ID,
-        slots: mergeAdSlots(row.slotsJson),
-      };
-    } catch (error) {
-      // Graceful fallback if D1 migration hasn't been applied yet
-      console.error("Failed to fetch AdSense config:", error);
+    if (!row) {
       return DEFAULT_ADSENSE_CONFIG;
     }
-  },
+
+    return {
+      enabled: Boolean(row.enabled),
+      publisherId:
+        row.publisherId?.trim() ||
+        DEFAULT_PUBLISHER_ID,
+      slots: mergeAdSlots(row.slotsJson),
+    };
+  } catch (error) {
+    // Graceful fallback if D1 migration hasn't been applied yet
+    console.error("Failed to fetch AdSense config:", error);
+    return DEFAULT_ADSENSE_CONFIG;
+  }
+}
+
+export const getAdSenseConfig = unstable_cache(
+  fetchAdSenseConfig,
   ["adsense-config"],
-  { revalidate: 300 } // 5 min — ads config rarely changes
+  { revalidate: 300, tags: [ADSENSE_CONFIG_CACHE_TAG] } // 5 min — ads config rarely changes
 );
