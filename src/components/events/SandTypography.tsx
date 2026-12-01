@@ -13,8 +13,8 @@ interface Props {
 export default function SandTypographyHero({
   heading = "Make your gathering worth gathering for.",
   subheading = "From intimate dinners to milestone celebrations in Accra, we plan a menu that feels generous, considered, and unmistakably Ghanaian.",
-  ctaLabel = "Plan your event ↓",
-  onCTAClick = "#appointment",
+  ctaLabel = "Calculate your package ↓",
+  onCTAClick = "#package-calculator",
   backgroundImageSrc = "/events-banquet.jpg",
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -627,14 +627,19 @@ export default function SandTypographyHero({
     };
   }, [heading]);
 
-  const handleScrollToAppointment = (e: React.MouseEvent) => {
+  const handleScrollToTarget = (e: React.MouseEvent) => {
     e.preventDefault();
-    const el = document.getElementById("appointment");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
-    } else {
-      window.location.hash = "appointment";
+    if (onCTAClick.startsWith("#")) {
+      const targetId = onCTAClick.slice(1);
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth" });
+      } else {
+        window.location.hash = targetId;
+      }
+      return;
     }
+    window.location.href = onCTAClick;
   };
 
   return (
@@ -716,7 +721,7 @@ export default function SandTypographyHero({
 
         <a
           href={onCTAClick}
-          onClick={handleScrollToAppointment}
+          onClick={handleScrollToTarget}
           className="pointer-events-auto inline-flex items-center gap-3 min-h-[52px] px-6 rounded-full bg-[#c74325] hover:bg-[#96351e] text-white font-extrabold text-sm sm:text-base tracking-wide shadow-xl transition-colors duration-200"
         >
           {ctaLabel}

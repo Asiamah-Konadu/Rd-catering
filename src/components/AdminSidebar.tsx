@@ -26,6 +26,7 @@ import {
   Menu,
   ExternalLink,
   Megaphone,
+  Calculator,
 } from "lucide-react";
 
 export interface AdminSidebarUser {
@@ -113,6 +114,12 @@ const NAV_GROUPS = [
         label: "Showcase",
         href: "/admin/showcase",
         icon: Sparkles,
+        roles: ["ADMIN", "MENU_MANAGER"],
+      },
+      {
+        label: "Event Packages",
+        href: "/admin/event-packages",
+        icon: Calculator,
         roles: ["ADMIN", "MENU_MANAGER"],
       },
     ],

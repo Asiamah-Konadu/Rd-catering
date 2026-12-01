@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { BUSINESS_CONTACT } from "@/lib/business";
+import { getEventPackagesConfig } from "@/lib/event-packages";
 import { getWhatsAppOrderUrl } from "@/lib/whatsapp";
 import { SITE_URL } from "@/lib/site-url";
 import { EventInquiryClient } from "./EventInquiryClient";
+
+export const dynamic = "force-dynamic";
 
 const eventFaqs = [
   {
@@ -13,12 +16,12 @@ const eventFaqs = [
   {
     question: "How do I request event catering?",
     answer:
-      "Send an inquiry on WhatsApp or submit the booking form with your event type, preferred date, guest count, and venue in Accra. Our team will verify date availability and curate a tailored menu proposal.",
+      "Use our interactive package calculator to estimate Regular, Premium, Deluxe, or Custom catering for your guest count and send it straight to WhatsApp—or message us directly on WhatsApp with your event date and venue in Accra.",
   },
   {
     question: "How much does event catering cost?",
     answer:
-      "Event menus and pricing are customized for each booking based on your guest count, chosen dishes, and serving format. Share your estimated budget to receive a personalized quote.",
+      "We offer Regular, Premium, Deluxe, and Custom catering packages priced per guest. Use the package calculator on this page for an instant GH₵ estimate based on your guest count, or WhatsApp us for a personalized quote.",
   },
   {
     question: "How far in advance should I book?",
@@ -40,7 +43,7 @@ const eventFaqs = [
 export const metadata: Metadata = {
   title: "Event Catering Accra | Weddings, Parties & Corporate Celebrations",
   description:
-    "Bespoke Ghanaian event catering in Accra. Tailored menus for weddings, private banquets, birthdays, and corporate celebrations. Schedule a consultation on WhatsApp.",
+    "Bespoke Ghanaian event catering in Accra. Calculate Regular, Premium, Deluxe, or Custom catering packages for weddings, private banquets, birthdays, and corporate celebrations, or chat directly on WhatsApp.",
   alternates: { canonical: "/events" },
   keywords: [
     "event catering Accra",
@@ -66,9 +69,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function EventCateringPage() {
+export default async function EventCateringPage() {
+  const packageConfig = await getEventPackagesConfig();
   const whatsappUrl = getWhatsAppOrderUrl(
-    "Hello Rich-Dons Catering! I'd like to make an appointment to discuss event catering."
+    "Hello Rich-Dons Catering! I'd like to discuss event catering packages."
   );
   const eventSchema = {
     "@context": "https://schema.org",
@@ -119,7 +123,11 @@ export default function EventCateringPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(eventSchema) }}
       />
-      <EventInquiryClient whatsappUrl={whatsappUrl} faqs={eventFaqs} />
+      <EventInquiryClient
+        whatsappUrl={whatsappUrl}
+        faqs={eventFaqs}
+        packageConfig={packageConfig}
+      />
     </>
   );
 }

@@ -207,6 +207,30 @@ export default async function AdminPage() {
             </Link>
           )}
 
+          {/* ADMIN & MENU_MANAGER: Event Packages Calculator module */}
+          {(role === "ADMIN" || role === "MENU_MANAGER") && (
+            <Link
+              href="/admin/event-packages"
+              className="group bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md hover:border-amber-400 transition-all flex flex-col justify-between"
+            >
+              <div>
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-lg mb-4 group-hover:scale-105 transition-transform">
+                  🧮
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 group-hover:text-amber-600 transition-colors">
+                  Event Packages &amp; Calculator
+                </h3>
+                <p className="text-slate-600 text-sm mt-1">
+                  Update Regular, Premium, Deluxe, and Custom package pricing, included items, and service add-ons.
+                </p>
+              </div>
+              <div className="mt-6 flex items-center gap-2 text-xs font-bold text-amber-700 uppercase">
+                <span>Configure Event Packages</span>
+                <span className="group-hover:translate-x-1 transition-transform">→</span>
+              </div>
+            </Link>
+          )}
+
           {/* ADMIN & MENU_MANAGER: Site Settings & Notices module */}
           {(role === "ADMIN" || role === "MENU_MANAGER") && (
             <Link

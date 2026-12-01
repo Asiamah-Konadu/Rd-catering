@@ -353,3 +353,10 @@ model AdSenseConfig {
   slotsJson   String   @default("[]")
   updatedAt   DateTime @updatedAt
 }
+
+/// Singleton table for configurable event catering package tiers, custom items, and service add-ons.
+model EventPackageConfig {
+  id         String   @id @default("singleton")
+  configJson String   @default("{}")
+  updatedAt  DateTime @updatedAt
+}

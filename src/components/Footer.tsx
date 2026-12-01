@@ -185,7 +185,7 @@ export default function Footer() {
                 <Link href="/corporate">Office Portals</Link>
                 <Link href="/events">Event Catering</Link>
                 <Link href="/corporate">Batch Deliveries</Link>
-                <Link href="/events">Book Consultation</Link>
+                <Link href="/events#package-calculator">Package Calculator</Link>
                 <Link href="/cart">
                   <span className="inline-flex items-center gap-1.5">
                     <ShoppingBag size={13} aria-hidden="true" />

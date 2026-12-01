@@ -64,6 +64,11 @@ export function AdminNav({ user }: AdminNavProps) {
       roles: ["ADMIN", "MENU_MANAGER"],
     },
     {
+      label: "Event Packages",
+      href: "/admin/event-packages",
+      roles: ["ADMIN", "MENU_MANAGER"],
+    },
+    {
       label: "Site Settings",
       href: "/admin/settings",
       roles: ["ADMIN", "MENU_MANAGER"],
